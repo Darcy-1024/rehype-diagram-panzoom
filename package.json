@@ -1,0 +1,38 @@
+{
+  "name": "rehype-diagram-panzoom",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.18.0" },
+  "exports": {
+    ".": {
+      "types": "./dist/package/index.d.ts",
+      "default": "./dist/package/index.js"
+    },
+    "./client": {
+      "types": "./dist/package/client.d.ts",
+      "default": "./dist/package/client.js"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "files": ["dist/package", "src/styles.css"],
+  "scripts": {
+    "dev": "vite --configLoader native",
+    "build": "npm run generate:client && tsc -p tsconfig.build.json && vite build --configLoader native",
+    "preview": "vite preview --configLoader native",
+    "check": "tsc --noEmit",
+    "test": "node --test src/rehype-diagram-panzoom.test.ts",
+    "generate:client": "node scripts/generate-client-script.mjs",
+    "prepack": "npm run generate:client && tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "hastscript": "^9.0.1",
+    "unist-util-visit": "^5.2.0"
+  },
+  "devDependencies": {
+    "@types/hast": "^3.0.5",
+    "@types/node": "^22.0.0",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.0"
+  }
+}
