@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rehype-diagram-panzoom — Interactive Diagram Pan/Zoom Demo</title>
+  </head>
+  <body>
+    <main class="page">
+      <header class="header">
+        <div>
+          <span class="eyebrow">UNIFIED / REHYPE PLUGIN</span>
+          <h1>rehype-diagram-panzoom</h1>
+          <p class="subtitle">
+            Adds mouse drag pan, zoom controls, double-click zoom, fullscreen lightbox with pinch gestures, and theme-aware 2× PNG / standalone SVG export to Mermaid &amp; PlantUML diagrams.
+          </p>
+        </div>
+        <div class="header-actions">
+          <button id="theme-toggle" class="btn" type="button">Toggle Dark Mode</button>
+          <a class="btn ghost" href="https://github.com/Darcy-1024/rehype-diagram-panzoom" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </div>
+      </header>
+
+      <section class="demo-section">
+        <div class="section-head">
+          <h2>Dual-Theme Mermaid Flowchart</h2>
+          <span class="tip">Drag to pan · Double-click to zoom · Hover top-right for Fullscreen &amp; Export</span>
+        </div>
+        <div id="diagram-flowchart" class="diagram-container mermaid-diagram-container">
+          <div class="diagram-wrapper mermaid-wrapper">
+            <div class="mermaid-svg-light"></div>
+            <div class="mermaid-svg-dark"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="demo-section">
+        <div class="section-head">
+          <h2>Sequence / Architecture Diagram</h2>
+          <span class="tip">Independent pan-zoom viewport with standalone SVG &amp; 2× PNG download</span>
+        </div>
+        <div id="diagram-sequence" class="diagram-container plantuml-diagram-container">
+          <div class="diagram-wrapper plantuml-wrapper"></div>
+        </div>
+      </section>
+
+      <footer class="note">
+        Originally derived from <a href="https://github.com/CuteLeaf/Firefly" target="_blank" rel="noopener noreferrer">CuteLeaf/Firefly</a> and enhanced with SVG icon controls, theme-aware standalone SVG serialization, and 2× HiDPI PNG export.
+      </footer>
+    </main>
+    <script type="module" src="/src/demo/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,90 @@
+:root {
+  --bg: #f8fafc;
+  --card-bg: #ffffff;
+  --line-divider: #e2e8f0;
+  --btn-content: #334155;
+  --btn-regular-bg-hover: #f1f5f9;
+  --btn-regular-bg-active: #e2e8f0;
+  --primary: #4f46e5;
+  --on-surface: #0f172a;
+  --muted: #64748b;
+}
+
+:root.dark {
+  --bg: #0f1117;
+  --card-bg: #171b24;
+  --line-divider: #2a3140;
+  --btn-content: #cbd5e1;
+  --btn-regular-bg-hover: #242b3a;
+  --btn-regular-bg-active: #2e374a;
+  --primary: #818cf8;
+  --on-surface: #f1f5f9;
+  --muted: #94a3b8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--on-surface);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.55;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.page { max-width: 980px; margin: 0 auto; padding: 2.5rem 1.25rem 3.5rem; }
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; color: var(--primary); }
+h1 { margin: 0.2rem 0 0.45rem; font-size: clamp(1.75rem, 3.2vw, 2.35rem); letter-spacing: -0.025em; }
+.subtitle { margin: 0; max-width: 62ch; color: var(--muted); font-size: 0.95rem; }
+
+.header-actions { display: flex; gap: 0.55rem; align-items: center; }
+.btn {
+  border: 1px solid var(--line-divider);
+  background: var(--card-bg);
+  color: var(--on-surface);
+  border-radius: 10px;
+  padding: 0.48rem 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.btn:hover { border-color: var(--primary); background: var(--btn-regular-bg-hover); }
+
+.demo-section { margin-bottom: 1.75rem; }
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.section-head h2 { margin: 0; font-size: 1.05rem; }
+.tip { font-size: 0.8rem; color: var(--muted); }
+
+.diagram-container {
+  border: 1px solid var(--line-divider);
+  min-height: 250px;
+}
+
+.note {
+  margin-top: 2rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.note a { color: var(--primary); text-decoration: none; }
+.note a:hover { text-decoration: underline; }

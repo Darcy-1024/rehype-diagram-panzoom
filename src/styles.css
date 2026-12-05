@@ -1,0 +1,189 @@
+.diagram-container,
+.diagram-fullscreen-overlay {
+  --diagram-surface: #ffffff;
+  --diagram-line: #d1d5db;
+  --diagram-ink: #1f2937;
+  --diagram-accent: #6366f1;
+  --diagram-hover: #f3f4f6;
+  --diagram-active: #e5e7eb;
+}
+
+.dark .diagram-container,
+.dark .diagram-fullscreen-overlay {
+  --diagram-surface: #17191e;
+  --diagram-line: #454954;
+  --diagram-ink: #e5e7eb;
+  --diagram-accent: #a5b4fc;
+  --diagram-hover: #272a33;
+  --diagram-active: #343846;
+}
+
+.diagram-container {
+  position: relative;
+  margin: 1rem 0;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: var(--card-bg, var(--diagram-surface, #ffffff));
+  transition: background-color var(--duration-normal, 0.2s) var(--ease-standard, ease),
+    box-shadow var(--duration-normal, 0.2s) var(--ease-standard, ease);
+  touch-action: pan-y pinch-zoom;
+}
+
+.diagram-container:hover {
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
+}
+
+.diagram-wrapper {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100px;
+  padding: 1.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.diagram-wrapper svg,
+.diagram-wrapper img {
+  max-width: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+:root:not(.dark) .diagram-container:has(.mermaid-svg-light svg) .mermaid-svg-dark,
+:root.dark .diagram-container:has(.mermaid-svg-dark svg) .mermaid-svg-light {
+  display: none;
+}
+
+.diagram-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line-divider, var(--diagram-line, #d1d5db));
+  border-radius: 8px;
+  background: var(--card-bg, var(--diagram-surface, #ffffff));
+  background: color-mix(in srgb, var(--card-bg, var(--diagram-surface, #ffffff)) 82%, transparent);
+  backdrop-filter: blur(10px);
+  opacity: 0.72;
+  z-index: 10;
+  transition: opacity 0.2s var(--ease-standard, ease), box-shadow 0.2s var(--ease-standard, ease);
+}
+
+.diagram-container:hover .diagram-controls,
+.diagram-controls:hover,
+.diagram-controls:focus-within {
+  opacity: 1;
+  box-shadow: var(--shadow-sm, 0 2px 6px rgb(0 0 0 / 0.12));
+}
+
+.diagram-ctrl-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--btn-content, var(--diagram-ink, #1f2937));
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.diagram-ctrl-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.diagram-ctrl-btn:hover {
+  background: var(--btn-regular-bg-hover, var(--diagram-hover, #f3f4f6));
+  color: var(--primary, var(--diagram-accent, #6366f1));
+  transform: translateY(-1px);
+}
+
+.diagram-ctrl-btn:active {
+  background: var(--btn-regular-bg-active, var(--diagram-active, #e5e7eb));
+  transform: translateY(0);
+}
+
+.diagram-ctrl-btn:focus-visible {
+  outline: 2px solid var(--primary, var(--diagram-accent, #6366f1));
+  outline-offset: 1px;
+}
+
+.diagram-fullscreen-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.85);
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+}
+
+.diagram-fs-content {
+  width: 90vw;
+  height: 85vh;
+  cursor: grab;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.diagram-fs-content:active {
+  cursor: grabbing;
+}
+
+.diagram-fs-content svg,
+.diagram-fs-content img {
+  max-width: 100%;
+  max-height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.diagram-fs-controls {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.1);
+  backdrop-filter: blur(12px);
+}
+
+.diagram-fs-controls .diagram-ctrl-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.15);
+  color: #ffffff;
+}
+
+.diagram-fs-controls .diagram-ctrl-btn:hover {
+  background: rgb(255 255 255 / 0.3);
+}
+
+.diagram-fs-controls .diagram-ctrl-btn:active {
+  background: rgb(255 255 255 / 0.2);
+}
+
+@media (max-width: 768px) {
+  .diagram-wrapper {
+    padding: 1rem;
+  }
+
+  .diagram-controls {
+    opacity: 0.8;
+  }
+
+  .diagram-ctrl-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
