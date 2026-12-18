@@ -1,6 +1,6 @@
 {
   "name": "rehype-diagram-panzoom",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=22.18.0" },

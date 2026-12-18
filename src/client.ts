@@ -7,6 +7,33 @@ export interface DiagramPanZoomOptions {
   scaleStep?: number;
 }
 
+export interface SwupHooksLike {
+  on(event: "visit:start" | "content:replace", callback: () => void): (() => void) | void;
+  off?(event: "visit:start" | "content:replace", callback: () => void): void;
+}
+
+export interface SwupLike {
+  hooks: SwupHooksLike;
+}
+
+export interface DiagramPanZoomLifecycleOptions extends DiagramPanZoomOptions {
+  root?: ParentNode | (() => ParentNode | null | undefined);
+  observe?: boolean;
+  cleanupOnBeforeSwap?: boolean;
+  beforeSwapEvents?: readonly string[];
+  pageLoadEvents?: readonly string[];
+  reinitEvents?: readonly string[];
+  swup?: SwupLike;
+  document?: Document;
+  lifecycle?: boolean;
+}
+
+export interface DiagramPanZoomLifecycleHandle {
+  refresh(): void;
+  cleanup(): void;
+  dispose(): void;
+}
+
 type Target = SVGElement | HTMLElement;
 type Point = { x: number; y: number };
 
@@ -16,7 +43,8 @@ export function createRuntime({
   DIAGRAM_FS_CONTENT, DIAGRAM_FS_CONTROLS, MERMAID_SVG_LIGHT, MERMAID_SVG_DARK,
 }: typeof classes) {
   const initialized = new WeakMap<Element, () => void>();
-  const overlays = new Set<() => void>();
+  const tracked = new Set<Element>();
+  const overlays = new Map<() => void, Element>();
   const svgNamespace = "http://www.w3.org/2000/svg";
   const pairedSelector = `.${MERMAID_SVG_LIGHT} svg, .${MERMAID_SVG_DARK} svg`;
   const targetSelector = "svg, img, .diagram-panzoom-target";
@@ -36,7 +64,7 @@ export function createRuntime({
     fullscreen: "Fullscreen preview", download: "Download diagram", close: "Close preview",
   };
 
-  function createControls(className: string, actions: [keyof typeof icons, () => void][]) {
+  function createControls(document: Document, className: string, actions: [keyof typeof icons, () => void][], signal: AbortSignal) {
     const controls = document.createElement("div");
     controls.className = className;
     for (const [key, action] of actions) {
@@ -50,24 +78,24 @@ export function createRuntime({
       button.addEventListener("click", (event) => {
         event.stopPropagation();
         action();
-      });
+      }, { signal });
       controls.append(button);
     }
     return controls;
   }
 
-  function isDark() {
+  function isDark(document: Document) {
     return document.documentElement.classList.contains("dark");
   }
 
   function selectTarget(container: Element) {
-    const themeClass = isDark() ? MERMAID_SVG_DARK : MERMAID_SVG_LIGHT;
+    const themeClass = isDark(container.ownerDocument) ? MERMAID_SVG_DARK : MERMAID_SVG_LIGHT;
     return container.querySelector<Target>(`.${themeClass} svg`) ??
       Array.from(container.querySelectorAll<Target>(targetSelector))
         .find((target) => !target.closest(`.${DIAGRAM_CONTROLS}`));
   }
 
-  function triggerBlobDownload(blob: Blob, filename: string) {
+  function triggerBlobDownload(document: Document, blob: Blob, filename: string) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -93,12 +121,13 @@ export function createRuntime({
 
     const palette = getComputedStyle(container);
     const svgStyle = getComputedStyle(svg);
+    const dark = isDark(container.ownerDocument);
     const defaults: Record<string, string> = {
-      "--card-bg": isDark() ? "#17191e" : "#ffffff",
-      "--primary": isDark() ? "#a5b4fc" : "#6366f1",
-      "--btn-regular-bg": isDark() ? "#272a33" : "#f3f4f6",
-      "--on-surface": isDark() ? "#e5e7eb" : "#1f2937",
-      "--line-color": isDark() ? "#454954" : "#d1d5db",
+      "--card-bg": dark ? "#17191e" : "#ffffff",
+      "--primary": dark ? "#a5b4fc" : "#6366f1",
+      "--btn-regular-bg": dark ? "#272a33" : "#f3f4f6",
+      "--on-surface": dark ? "#e5e7eb" : "#1f2937",
+      "--line-color": dark ? "#454954" : "#d1d5db",
     };
     const declarations = [
       svg.textContent,
@@ -124,7 +153,8 @@ export function createRuntime({
   async function downloadDiagram(container: Element): Promise<void> {
     const target = selectTarget(container);
     if (!target) return;
-    const baseName = `diagram-${isDark() ? "dark" : "light"}-${++downloadCounter}`;
+    const document = container.ownerDocument;
+    const baseName = `diagram-${isDark(document) ? "dark" : "light"}-${++downloadCounter}`;
 
     if (target instanceof SVGSVGElement) {
       const { svgMarkup, width, height, cardBg } = buildStandaloneSvg(target, container);
@@ -150,7 +180,7 @@ export function createRuntime({
       } catch {
         // Some browsers cannot rasterize SVG foreignObject content.
       }
-      triggerBlobDownload(pngBlob ?? svgBlob, `${baseName}.${pngBlob ? "png" : "svg"}`);
+      triggerBlobDownload(document, pngBlob ?? svgBlob, `${baseName}.${pngBlob ? "png" : "svg"}`);
     } else if (target instanceof HTMLImageElement && target.src) {
       const src = target.currentSrc || target.src;
       let blob: Blob;
@@ -168,7 +198,7 @@ export function createRuntime({
         return;
       }
       const ext = blob.type.split("/")[1]?.split("+")[0] || "png";
-      triggerBlobDownload(blob, `${baseName}.${ext === "jpeg" ? "jpg" : ext}`);
+      triggerBlobDownload(document, blob, `${baseName}.${ext === "jpeg" ? "jpg" : ext}`);
     }
   }
 
@@ -208,6 +238,9 @@ export function createRuntime({
   function openFullscreen(container: HTMLElement, options: DiagramPanZoomOptions) {
     const target = selectTarget(container);
     if (!target) return;
+    const document = container.ownerDocument;
+    const events = new AbortController();
+    const listener = { signal: events.signal };
     const overlay = document.createElement("div");
     overlay.className = DIAGRAM_FS_OVERLAY;
     overlay.setAttribute("role", "dialog");
@@ -220,30 +253,34 @@ export function createRuntime({
     content.append(clone);
     const { view, apply, zoom, reset, scaleStep } = createView([clone], () => clone, options);
     const opener = document.activeElement;
+    const pointers = new Map<number, Point>();
     function close() {
       if (!overlays.delete(close)) return;
-      document.removeEventListener("keydown", onKey);
+      events.abort();
+      for (const id of pointers.keys()) {
+        if (content.hasPointerCapture(id)) content.releasePointerCapture(id);
+      }
+      pointers.clear();
       overlay.remove();
-      if (opener instanceof HTMLElement) opener.focus();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && Array.from(overlays).at(-1) === close) close();
+      if (event.key === "Escape" && Array.from(overlays.keys()).at(-1) === close) close();
     }
-    const controls = createControls(DIAGRAM_FS_CONTROLS, [
+    const controls = createControls(document, DIAGRAM_FS_CONTROLS, [
       ["zoomIn", () => zoom(view.scale * scaleStep)],
       ["zoomOut", () => zoom(view.scale / scaleStep)],
       ["reset", reset],
       ["download", () => downloadDiagram(container)],
       ["close", close],
-    ]);
+    ], events.signal);
     content.addEventListener("wheel", (event) => {
       event.preventDefault();
       zoom(view.scale * (event.deltaY < 0 ? scaleStep : 1 / scaleStep), {
         x: event.clientX, y: event.clientY,
       });
-    }, { passive: false });
+    }, { ...listener, passive: false });
 
-    const pointers = new Map<number, Point>();
     const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
     const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
     content.addEventListener("pointerdown", (event) => {
@@ -251,7 +288,7 @@ export function createRuntime({
       event.preventDefault();
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       content.setPointerCapture(event.pointerId);
-    });
+    }, listener);
     content.addEventListener("pointermove", (event) => {
       const previous = pointers.get(event.pointerId);
       if (!previous) return;
@@ -267,24 +304,25 @@ export function createRuntime({
         view.y += next.y - previous.y;
         apply();
       }
-    });
+    }, listener);
     const end = (event: PointerEvent) => { pointers.delete(event.pointerId); };
-    content.addEventListener("lostpointercapture", end);
+    content.addEventListener("lostpointercapture", end, listener);
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay) close();
-    });
+    }, listener);
     overlay.append(content, controls);
     document.body.append(overlay);
-    overlays.add(close);
-    document.addEventListener("keydown", onKey);
+    overlays.set(close, container);
+    document.addEventListener("keydown", onKey, listener);
     (controls.lastElementChild as HTMLButtonElement).focus();
     return close;
   }
 
-  function initDiagramPanZoom(container: HTMLElement, options: DiagramPanZoomOptions = {}) {
-    if (initialized.has(container)) return;
+  function initDiagramPanZoom(container: HTMLElement, options: DiagramPanZoomOptions = {}): () => void {
+    const existing = initialized.get(container);
+    if (existing) return existing;
     const target = selectTarget(container);
-    if (!target) return;
+    if (!target) return () => {};
     const paired = Array.from(container.querySelectorAll<SVGSVGElement>(pairedSelector));
     const targets = paired.length ? paired : [target];
     const { view, apply, restore, reset, zoom, scaleStep } = createView(
@@ -292,14 +330,13 @@ export function createRuntime({
     );
     const events = new AbortController();
     const listener = { signal: events.signal };
-    let closeOverlay: (() => void) | undefined;
-    const controls = createControls(DIAGRAM_CONTROLS, [
+    const controls = createControls(container.ownerDocument, DIAGRAM_CONTROLS, [
       ["zoomIn", () => zoom(view.scale * scaleStep)],
       ["zoomOut", () => zoom(view.scale / scaleStep)],
       ["reset", reset],
-      ["fullscreen", () => { closeOverlay = openFullscreen(container, options); }],
+      ["fullscreen", () => { openFullscreen(container, options); }],
       ["download", () => downloadDiagram(container)],
-    ]);
+    ], events.signal);
     container.classList.add(DIAGRAM_CONTAINER);
     container.append(controls);
     const cursor = container.style.cursor;
@@ -328,15 +365,23 @@ export function createRuntime({
       if (view.scale !== 1) reset();
       else zoom(scaleStep ** 2, { x: event.clientX, y: event.clientY });
     }, listener);
-    initialized.set(container, () => {
+    function cleanup() {
+      if (initialized.get(container) !== cleanup) return;
+      initialized.delete(container);
+      tracked.delete(container);
       events.abort();
       if (drag && container.hasPointerCapture(drag.id)) container.releasePointerCapture(drag.id);
       container.style.cursor = cursor;
-      closeOverlay?.();
+      for (const [close, owner] of overlays) {
+        if (owner === container) close();
+      }
       controls.remove();
       restore();
-    });
+    }
+    initialized.set(container, cleanup);
+    tracked.add(container);
     apply();
+    return cleanup;
   }
 
   function initAllDiagramPanZoom(root: ParentNode = document, options: DiagramPanZoomOptions = {}) {
@@ -347,16 +392,161 @@ export function createRuntime({
   }
 
   function reinitDiagramPanZoom(container: HTMLElement, options?: DiagramPanZoomOptions) {
-    initialized.get(container)?.();
-    initialized.delete(container);
+    destroyDiagramPanZoom(container);
     initDiagramPanZoom(container, options);
   }
 
-  function closeAllDiagramOverlays() {
-    for (const close of overlays) close();
+  function destroyDiagramPanZoom(container: Element): boolean {
+    const cleanup = initialized.get(container);
+    if (!cleanup) return false;
+    cleanup();
+    return true;
   }
 
-  return { initDiagramPanZoom, initAllDiagramPanZoom, reinitDiagramPanZoom, closeAllDiagramOverlays, downloadDiagram };
+  function destroyAllDiagramPanZoom(root?: ParentNode): number {
+    const all = !root || (typeof document !== "undefined" && root === document);
+    let count = 0;
+    for (const container of tracked) {
+      if (all || root.contains(container)) {
+        if (destroyDiagramPanZoom(container)) count++;
+      }
+    }
+    return count;
+  }
+
+  function closeAllDiagramOverlays() {
+    for (const close of overlays.keys()) close();
+  }
+
+  function observationTarget(root: Node): Node {
+    return root.nodeType === 9 ? (root as Document).body ?? (root as Document).documentElement : root;
+  }
+
+  function observeDiagramPanZoom(root: ParentNode | Node = document, options: DiagramPanZoomOptions = {}): () => void {
+    if ("querySelectorAll" in root) initAllDiagramPanZoom(root as ParentNode, options);
+    if (typeof MutationObserver === "undefined") return () => {};
+
+    const selector = `.${CSS.escape(options.containerClass ?? DIAGRAM_CONTAINER)}`;
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.removedNodes) {
+          for (const container of tracked) {
+            if (!container.isConnected && node.contains(container)) destroyDiagramPanZoom(container);
+          }
+        }
+        for (const node of record.addedNodes) {
+          if (!root.contains(node)) continue;
+          if ("querySelectorAll" in node) initAllDiagramPanZoom(node as ParentNode, options);
+          const element = node instanceof Element ? node : node.parentElement;
+          const container = element?.closest<HTMLElement>(selector);
+          if (container && root.contains(container)) initDiagramPanZoom(container, options);
+        }
+      }
+    });
+    observer.observe(observationTarget(root), { childList: true, subtree: true });
+    let disconnected = false;
+    return () => {
+      if (disconnected) return;
+      disconnected = true;
+      observer.disconnect();
+    };
+  }
+
+  function bindDiagramPanZoomLifecycle(options: DiagramPanZoomLifecycleOptions = {}): DiagramPanZoomLifecycleHandle {
+    const targetDocument = options.document ?? document;
+    const {
+      root = () => targetDocument, observe = true, cleanupOnBeforeSwap = true,
+      beforeSwapEvents = ["astro:before-swap"], pageLoadEvents = ["astro:page-load"],
+      reinitEvents = ["password:decrypted"], swup,
+    } = options;
+    const events = new AbortController();
+    const listener = { signal: events.signal };
+    const subscriptions: (() => void)[] = [];
+    let observedRoot: ParentNode | undefined;
+    let observedTarget: Node | undefined;
+    let disconnect: (() => void) | undefined;
+    const resolveRoot = () => typeof root === "function" ? root() : root;
+
+    function stopObserving() {
+      disconnect?.();
+      disconnect = undefined;
+      observedRoot = undefined;
+      observedTarget = undefined;
+    }
+
+    function reinit() {
+      if (events.signal.aborted) return;
+      const current = resolveRoot();
+      if (current) initAllDiagramPanZoom(current, options);
+    }
+
+    function setup() {
+      if (events.signal.aborted) return;
+      const current = resolveRoot();
+      const target = current ? observationTarget(current) : undefined;
+      if (current !== observedRoot || target !== observedTarget) stopObserving();
+      if (!current) return;
+      initAllDiagramPanZoom(current, options);
+      if (observe && !disconnect) {
+        disconnect = observeDiagramPanZoom(current, options);
+        observedRoot = current;
+        observedTarget = target;
+      }
+    }
+
+    function refresh() {
+      if (events.signal.aborted) return;
+      closeAllDiagramOverlays();
+      setup();
+    }
+
+    function clear(destroy: boolean) {
+      closeAllDiagramOverlays();
+      stopObserving();
+      const current = resolveRoot();
+      if (destroy && current) destroyAllDiagramPanZoom(current);
+    }
+
+    function beforeSwap() {
+      if (!events.signal.aborted) clear(cleanupOnBeforeSwap);
+    }
+
+    function cleanup() {
+      if (!events.signal.aborted) clear(true);
+    }
+
+    function dispose() {
+      if (events.signal.aborted) return;
+      events.abort();
+      for (const unsubscribe of subscriptions) unsubscribe();
+      clear(true);
+    }
+
+    for (const event of beforeSwapEvents) targetDocument.addEventListener(event, beforeSwap, listener);
+    for (const event of pageLoadEvents) targetDocument.addEventListener(event, refresh, listener);
+    for (const event of reinitEvents) targetDocument.addEventListener(event, reinit, listener);
+    if (swup) {
+      const hooks = swup.hooks;
+      const bind = (event: "visit:start" | "content:replace", callback: () => void) => {
+        const unsubscribe = hooks.on(event, callback);
+        subscriptions.push(unsubscribe ?? (() => hooks.off?.(event, callback)));
+      };
+      bind("visit:start", beforeSwap);
+      bind("content:replace", refresh);
+    }
+    if (targetDocument.readyState === "loading") {
+      targetDocument.addEventListener("DOMContentLoaded", setup, { ...listener, once: true });
+    } else {
+      setup();
+    }
+    return { refresh, cleanup, dispose };
+  }
+
+  return {
+    initDiagramPanZoom, initAllDiagramPanZoom, reinitDiagramPanZoom,
+    destroyDiagramPanZoom, destroyAllDiagramPanZoom, observeDiagramPanZoom,
+    bindDiagramPanZoomLifecycle, closeAllDiagramOverlays, downloadDiagram,
+  };
 }
 
 const runtimeKey = Symbol.for("rehype-diagram-panzoom/runtime");
@@ -366,5 +556,7 @@ const scope = globalThis as typeof globalThis & {
 
 export const {
   initDiagramPanZoom, initAllDiagramPanZoom, reinitDiagramPanZoom,
+  destroyDiagramPanZoom, destroyAllDiagramPanZoom, observeDiagramPanZoom,
+  bindDiagramPanZoomLifecycle,
   closeAllDiagramOverlays, downloadDiagram,
 } = typeof document === "undefined" ? createRuntime(classes) : (scope[runtimeKey] ??= createRuntime(classes));

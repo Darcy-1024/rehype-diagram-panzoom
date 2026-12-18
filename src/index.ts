@@ -1,18 +1,23 @@
 import { h, type Result } from "hastscript";
 import { EXIT, visit } from "unist-util-visit";
 import { DIAGRAM_CONTAINER } from "./constants.ts";
-import type { DiagramPanZoomOptions } from "./client.ts";
+import type { DiagramPanZoomLifecycleOptions } from "./client.ts";
 import { DIAGRAM_PANZOOM_CLIENT_SCRIPT } from "./client-script.ts";
 
 export * from "./constants.ts";
 export {
   initDiagramPanZoom, initAllDiagramPanZoom, reinitDiagramPanZoom,
+  destroyDiagramPanZoom, destroyAllDiagramPanZoom, observeDiagramPanZoom,
+  bindDiagramPanZoomLifecycle,
   closeAllDiagramOverlays, downloadDiagram,
 } from "./client.ts";
-export type { DiagramPanZoomOptions } from "./client.ts";
+export type {
+  DiagramPanZoomOptions, DiagramPanZoomLifecycleOptions, DiagramPanZoomLifecycleHandle,
+  SwupHooksLike, SwupLike,
+} from "./client.ts";
 export { DIAGRAM_PANZOOM_CLIENT_SCRIPT } from "./client-script.ts";
 
-export type RehypeDiagramPanZoomOptions = DiagramPanZoomOptions;
+export type RehypeDiagramPanZoomOptions = Omit<DiagramPanZoomLifecycleOptions, "root" | "swup" | "document">;
 
 type Root = Extract<Result, { type: "root" }>;
 const injectedTrees = new WeakSet<Root>();
