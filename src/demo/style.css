@@ -63,6 +63,7 @@ h1 { margin: 0.2rem 0 0.45rem; font-size: clamp(1.75rem, 3.2vw, 2.35rem); letter
   transition: border-color 150ms ease, background-color 150ms ease;
 }
 .btn:hover { border-color: var(--primary); background: var(--btn-regular-bg-hover); }
+.btn:disabled { opacity: 0.5; cursor: default; }
 
 .demo-section { margin-bottom: 1.75rem; }
 .section-head {
@@ -80,6 +81,16 @@ h1 { margin: 0.2rem 0 0.45rem; font-size: clamp(1.75rem, 3.2vw, 2.35rem); letter
   border: 1px solid var(--line-divider);
   min-height: 250px;
 }
+
+.dynamic-panel {
+  padding: 1rem;
+  border: 1px solid var(--line-divider);
+  border-radius: 0.75rem;
+  background: var(--card-bg);
+}
+.dynamic-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.dynamic-panel .tip { margin: 0.75rem 0 0; }
+.dynamic-panel .diagram-container { min-height: 0; margin-bottom: 0; }
 
 .note {
   margin-top: 2rem;

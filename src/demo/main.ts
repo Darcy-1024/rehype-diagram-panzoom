@@ -1,6 +1,6 @@
 import '../styles.css';
 import './style.css';
-import { initAllDiagramPanZoom } from '../client.ts';
+import { bindDiagramPanZoomLifecycle } from '../client.ts';
 
 function flowchartSvg(dark: boolean): string {
   const bg = dark ? '#171b24' : '#ffffff';
@@ -70,7 +70,37 @@ document.querySelector('#diagram-flowchart .mermaid-svg-light')!.innerHTML = flo
 document.querySelector('#diagram-flowchart .mermaid-svg-dark')!.innerHTML = flowchartSvg(true);
 document.querySelector('#diagram-sequence .diagram-wrapper')!.innerHTML = sequenceSvg;
 
-initAllDiagramPanZoom();
+bindDiagramPanZoomLifecycle();
+
+const dynamicHost = document.getElementById('dynamic-diagrams')!;
+const insertBtn = document.getElementById('insert-diagram') as HTMLButtonElement;
+const removeBtn = document.getElementById('remove-diagram') as HTMLButtonElement;
+const status = document.getElementById('dynamic-status')!;
+
+insertBtn.addEventListener('click', () => {
+  const container = document.createElement('div');
+  container.className = 'diagram-container';
+  container.innerHTML = '<div class="diagram-wrapper">' + sequenceSvg + '</div>';
+  dynamicHost.append(container);
+  insertBtn.disabled = true;
+  removeBtn.disabled = false;
+  status.textContent = 'Diagram inserted. Try its pan-zoom controls.';
+});
+
+removeBtn.addEventListener('click', () => {
+  dynamicHost.replaceChildren();
+  insertBtn.disabled = false;
+  removeBtn.disabled = true;
+  status.textContent = 'Diagram removed.';
+});
+
+document.getElementById('simulate-swap')!.addEventListener('click', () => {
+  document.dispatchEvent(new Event('astro:before-swap'));
+  // Replace the demo content, as a partial navigation would.
+  dynamicHost.replaceChildren(...Array.from(dynamicHost.children, (child) => child.cloneNode(true)));
+  document.dispatchEvent(new Event('astro:page-load'));
+  status.textContent = 'Page swap complete. Diagram controls have been initialized again.';
+});
 
 const toggleBtn = document.getElementById('theme-toggle') as HTMLButtonElement;
 toggleBtn.addEventListener('click', () => {

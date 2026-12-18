@@ -3,14 +3,17 @@ import { createRuntime } from "../src/client.ts";
 import * as classes from "../src/constants.ts";
 
 const script = `(() => {
-  const options = JSON.parse(document.currentScript?.dataset.diagramPanzoomOptions ?? "{}");
+  const optionsKey = document.currentScript?.dataset.diagramPanzoomOptions ?? "{}";
+  const options = JSON.parse(optionsKey);
   const key = Symbol.for("rehype-diagram-panzoom/runtime");
   const runtime = globalThis[key] ??= (${createRuntime})(${JSON.stringify(classes)});
-  const init = () => runtime.initAllDiagramPanZoom(document, options);
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init, { once: true });
+  const boundKey = Symbol.for("rehype-diagram-panzoom/bound");
+  const bound = globalThis[boundKey] ??= new Set();
+  if (options.lifecycle === false || bound.has(optionsKey)) {
+    runtime.initAllDiagramPanZoom(document, options);
   } else {
-    init();
+    runtime.bindDiagramPanZoomLifecycle(options);
+    bound.add(optionsKey);
   }
 })();`;
 
